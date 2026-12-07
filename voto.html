@@ -54,6 +54,13 @@ async function vote(k) {
   try { await send(topic(sala, 'votos'), 'vote', {id, round: state.round, k}); }
   catch { pick = null; draw(true); }
 }
+/* avisa que sigue conectado, para que la pantalla no espere a quien ya se fue */
+const signal = event => send(topic(sala, 'votos'), event, {id}).catch(() => {});
+if (sala) {
+  setInterval(() => { if (!document.hidden) signal('ping'); }, 6000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) signal('hello'); });
+}
+
 $('a').onclick = () => vote('a');
 $('b').onclick = () => vote('b');
 
@@ -63,7 +70,7 @@ else listen(topic(sala, 'estado'), 'state', s => {
   if (s.round !== state.round) pick = null;
   state = s; draw();
 }, ok => {
-  if (ok) { draw(); send(topic(sala, 'votos'), 'hello', {id}).catch(() => {}); }
+  if (ok) { draw(); signal('hello'); }
   else $('msg').textContent = 'Reconectando…';
 });
 </script>

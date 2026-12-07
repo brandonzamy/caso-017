@@ -120,12 +120,13 @@ th{font-size:13px;color:#667}
     <p class="warn" hidden></p>
     <button>Jugar →</button>
   </div>
-  <div id="hint">Espacio: avanzar · ←: volver · A / B: elegir · R: reiniciar · Q: código QR · F: pantalla completa</div>
+  <div id="hint">Espacio: avanzar · ←: volver · A / B: elegir · R: reiniciar · Q: código QR · M: música · V: voces · F: pantalla completa</div>
 </main>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
 <script src="config.js"></script>
+<script src="audio.js"></script>
 <script>
 const $ = id => document.getElementById(id);
 
@@ -466,7 +467,9 @@ const online = !!(window.supabase && window.qrcode && typeof send === 'function'
 let sala = localStorage.getItem('sala');
 if (!sala) localStorage.setItem('sala', sala = Math.random().toString(36).slice(2, 8));
 
-const phones = new Set(), votes = new Map();
+/* celular -> última señal. Cada uno avisa cada 6 s; si calla 20 s, ya no cuenta */
+const phones = new Map(), votes = new Map();
+const seen = id => phones.set(id, Date.now());
 let vote = {round:'', open:false}, openedAt = 0, publishing, allIn;
 
 /* agrupa avisos seguidos, para no saturar cuando entran muchos a la vez */
@@ -521,14 +524,16 @@ function closeVote() {
   $('who').style.background = k === 'a' ? '#c93c45' : k === 'b' ? '#2563c9' : '#555';
   $('line').textContent = k ? `Eligieron ${k.toUpperCase()}: ${vote[k]}`
     : votes.size ? 'Empate. Elijan A o B en la pantalla.' : 'Nadie votó. Elijan A o B en la pantalla.';
+  hush();
+  Sound.speak('narrador', $('line').textContent);
   // later() se cancela solo si se retrocede, se reinicia o se elige antes
-  if (k) later(() => choose(k), 4000);
+  if (k) later(() => choose(k), 5000);
 }
 
 /* si ya votaron todos los conectados, cierra sin esperar el reloj */
 function checkAllVoted() {
   clearTimeout(allIn);
-  if (!vote.open || !votes.size || votes.size < phones.size) return;
+  if (!vote.open || !votes.size || ![...phones.keys()].every(id => votes.has(id))) return;
   // un momento de margen por si alguien quiere cambiar su voto
   later(closeVote, 1500);
   allIn = actions.at(-1);
@@ -553,6 +558,7 @@ function advanceVote() {
 
 function showLobby(show) {
   $('lobby').hidden = !show;
+  if (show) Sound.stop();
 }
 
 function setupVoting() {
@@ -573,12 +579,19 @@ function setupVoting() {
 
   listen(topic(sala, 'votos'), 'vote', v => {
     if (!vote.open || v.round !== vote.round || (v.k !== 'a' && v.k !== 'b')) return;
-    phones.add(v.id); votes.set(v.id, v.k); drawVotes(); checkAllVoted();
+    seen(v.id); votes.set(v.id, v.k); drawVotes(); checkAllVoted();
   }, ok => {
     // el primer intento puede fallar y reconectar solo: el aviso se quita al lograrlo
     if (ok) { normal(); return publish(); }
     notice('Sin conexión con Supabase. Revisa internet y que el proyecto esté activo.');
-  }).on('broadcast', {event:'hello'}, m => { phones.add(m.payload.id); drawVotes(); publish(); checkAllVoted(); });
+  }).on('broadcast', {event:'hello'}, m => { seen(m.payload.id); drawVotes(); publish(); checkAllVoted(); })
+    .on('broadcast', {event:'ping'}, m => { if (!phones.has(m.payload.id)) { seen(m.payload.id); drawVotes(); } else seen(m.payload.id); });
+
+  setInterval(() => {
+    const before = phones.size;
+    phones.forEach((last, id) => { if (Date.now() - last > 20000) phones.delete(id); });
+    if (phones.size !== before) { drawVotes(); checkAllVoted(); }
+  }, 2000);
 
   // recordatorio periódico para celulares que se bloquearon o perdieron un aviso
   setInterval(publish, 4000);
@@ -600,7 +613,7 @@ function leaveLobby() {
 let scene, index, lines, typing, ticking, actions = [], past = [];
 
 function later(fn, ms) { actions.push(setTimeout(fn, ms)); }
-function stopAll() { actions.forEach(clearTimeout); actions = []; clearInterval(typing); clearInterval(ticking); cancelAnimationFrame(raf); }
+function stopAll() { actions.forEach(clearTimeout); actions = []; clearInterval(typing); clearInterval(ticking); cancelAnimationFrame(raf); Sound.stop(); }
 
 function start(id) {
   stopAll();
@@ -659,6 +672,10 @@ function say() {
     $('status').hidden = false;
   }
 
+  // con el QR en grande no habla: la línea se repite al salir
+  if ($('lobby').hidden) Sound.speak(who, text, () => actor?.classList.remove('talk'));
+  else Sound.stop();
+
   let n = 0;
   $('line').textContent = '';
   typing = setInterval(() => {
@@ -670,7 +687,7 @@ function say() {
 function lineDone() {
   clearInterval(typing);
   $('line').textContent = lines[index][1];
-  hush();
+  if (!Sound.speaking()) hush();
   if (SCENES[scene].choices && index === lines.length - 1) openChoices();
 }
 
@@ -755,6 +772,8 @@ addEventListener('keydown', e => {
     else if (k === 'f') document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
     return;
   }
+  if (k === 'm') return Sound.toggleMusic();
+  if (k === 'v') return Sound.toggleVoice();
   if (k === 'q' && online) showLobby(true);
   else if (k === ' ' || k === 'arrowright' || k === 'pagedown') { e.preventDefault(); forward(); }
   else if (k === 'arrowleft' || k === 'pageup') back();
