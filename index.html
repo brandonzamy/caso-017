@@ -78,6 +78,7 @@ th{font-size:13px;color:#667}
 #final small{font:700 15px Consolas,monospace;color:#6a6458}
 #final .cols{display:grid;grid-template-columns:1fr 1fr;gap:44px;margin-top:24px;border-top:1px solid #0002;padding-top:20px}
 #final ol{padding-left:26px}
+#final ol li{font-size:20px;line-height:1.4}
 #final .truth{margin-top:18px;background:#f2e9d3;padding:14px 18px;border-radius:8px}
 #final .again{margin-top:22px;font-size:19px;color:#6a6458}
 /* votación */
@@ -322,17 +323,23 @@ Object.assign(SCREENS, {
   carne: rows('Control de ingreso · Laboratorio', [['HORA','CARNÉ','ESTADO'],['sáb 01:58','*A. Salas','*ex monitor, no desactivado'],['sáb 02:47','A. Salas','salida']]),
   camara: bar('Cámara pasillo · sáb 01:57') + `<svg viewBox="0 0 580 300" width="580" height="300"><rect width="580" height="300" fill="#30363a"/><path d="M0 300L200 120H380L580 300Z" fill="#464d52"/><rect x="240" y="60" width="100" height="120" fill="#22272b"/><g transform="translate(290 125) scale(.5)">${person('andres', 0, 0, 1, 'calm')}</g><text x="16" y="32" font-family="Consolas" font-size="18" fill="#fff">CAM-03  01:57:41</text><rect class="led" x="540" y="18" width="14" height="14" fill="#e5484d"/></svg>`,
   borrado: bar('Cámara pasillo · sáb 01:57') + `<div class="view"><div class="alert">Grabación sobrescrita el martes a las 02:00</div></div>`,
-  ataque: bar('Sistema académico · ALERTA') + `<div class="view"><h3>miércoles 02:09</h3><div class="alert">Nuevo acceso con la cuenta lmedina</div><div class="alert late" style="--d:.8s">Registros borrados · 31 notas modificadas</div></div>`
+  ataque: bar('Sistema académico · ALERTA') + `<div class="view"><h3>miércoles 02:09</h3><div class="alert">Nuevo acceso con la cuenta lmedina</div><div class="alert late" style="--d:.8s">Registros borrados · 31 notas modificadas</div></div>`,
+  restaurado: bar('Sistema académico · Respaldo del viernes') + `<div class="view"><h3>14 notas restauradas</h3><div class="alert ok">Las notas vuelven a ser las del viernes</div><div class="alert late" style="--d:.8s">Los datos del cambio del sábado fueron sobrescritos</div></div>`,
+  copia: bar('SRV-NOTAS · Copia forense') + `<div class="view"><h3>Copiando el disco antes de restaurar…</h3><div class="progress"><i></i></div><p class="late" style="--d:3.6s">Huella SHA-256 registrada</p><div class="alert ok late" style="--d:4.3s">Notas restauradas. El original queda intacto</div></div>`,
+  personal: rows('Correo personal · a.salas', [['sesión','*abierta en LAB-PC07'],['enviado jue 16:05','«Soporte TI: su clave vence hoy»'],['para','lmedina'],['adjunto','*página falsa de ingreso']]),
+  acta: rows('Acta de cadena de custodia', [['evidencia','huella SHA-256'],['recogida por','Det. Rivera'],['guardada en','sobre sellado'],['firmas','*perito, rectoría y sistemas']]),
+  capturas: bar('Para: rectoria') + `<div class="view"><h3>Pruebas del caso</h3><p>captura1.png · captura2.png · captura3.png</p><div class="alert late" style="--d:.8s">Sin huella digital, sin acta y sin firmas</div></div>`
 });
 
 /* ---------- guion ---------- */
-const FRESH = () => ({mem:false, pc:false, phishing:false, disco:false, testigo:false, pedido:false, carne:false, video:false, alerta:false, espera:false, path:[]});
+const FRESH = () => ({mem:false, pc:false, phishing:false, disco:false, testigo:false, pedido:false, carne:false, video:false, alerta:false, espera:false, restaurado:false, intruso:false, custodia:false, path:[]});
 let S = FRESH();
 
 const pruebas = () => [S.mem && 'memoria', S.pc && 'equipo LAB-PC07', S.phishing && 'correo falso', S.disco && 'disco del laboratorio',
-  S.testigo && 'testimonio de Diego', S.carne && 'registro de carné', S.video && 'video del pasillo'].filter(Boolean).join(', ') || 'Solo las notas alteradas.';
+  S.testigo && 'testimonio de Diego', S.carne && 'registro de carné', S.video && 'video del pasillo',
+  S.intruso && 'correo ajeno abierto sin permiso'].filter(Boolean).join(', ') || 'Solo las notas alteradas.';
 const status = (tiempo, alerta) => [['PRUEBAS EN MANO', pruebas()], ['TIEMPO', tiempo], ['QUIÉN ESTÁ ALERTADO', alerta]];
-const haciaAndres = () => S.testigo || S.carne || S.video;
+const haciaAndres = () => S.testigo || S.carne || S.video || S.intruso;
 const sospechoso = () => haciaAndres() ? 'Andrés' : 'Diego';
 
 /* líneas: [quién, texto, pantalla]. La última puede mostrar el estado. */
@@ -378,52 +385,84 @@ const SCENES = {
     choices:() => ({
       a:{t:'Ir al laboratorio ahora', d:'Copiar el disco antes del formateo.', next:'r2lab', set:{disco:true}},
       b:{t:'Investigar en silencio', d:'Revisar el correo de Laura sin llamar la atención.', next:'r2cor', set:{phishing:true}}})},
-  r2reg:{place:'LUNES 10:00 · REGISTROS', art:desk, screen:'registros', next:'d3', lines:() => [
+  r2reg:{place:'LUNES 10:00 · REGISTROS', art:desk, screen:'registros', next:'dNotas', lines:() => [
     ['julian','Entraron a la primera, sin un solo intento fallido.'],
     ['rivera','Desde LAB-PC07. Pero un equipo no es una persona.'],
     ['laura','Ese puesto está asignado a Diego…']],
     status:() => status('Cámaras: se borran el martes a las 02:00.','Nadie nuevo. Todo se hizo desde la oficina.')},
-  r2cor:{place:'LUNES 13:00 · EL CORREO DE LA PROFESORA', art:desk, screen:'correo', next:'d3', lines:() => [
+  r2cor:{place:'LUNES 13:00 · EL CORREO DE LA PROFESORA', art:desk, screen:'correo', next:'dNotas', lines:() => [
     ['laura','Ese correo… me llegó el jueves. Yo puse mi clave ahí.'],
     ['rivera','Así la consiguieron. Falta saber quién envió el mensaje.'],
     ['julian','Cambio su clave y bloqueo ese dominio ahora mismo.']],
     status:() => status(S.mem ? 'LAB-PC07 se formatea esta noche.' : 'Cámaras: se borran el martes a las 02:00.','La clave robada ya no sirve.')},
-  r2lab:{place:'LUNES 12:30 · LABORATORIO', art:lab, next:'d3', lines:() => [
+  r2lab:{place:'LUNES 12:30 · LABORATORIO', art:lab, next:'dNotas', lines:() => [
     ['julian','Todos están mirando. En una hora lo sabrá media universidad.'],
     ['rivera','Que miren. Hago la imagen del disco con bloqueador de escritura y calculo su huella.'],
     ['rivera','Aquí hay un archivo con la clave de la profesora. Alguien la guardó en este equipo.']],
     status:() => status('Disco a salvo del formateo.','El rumor ya corre por el laboratorio.')},
 
-  d3:{place:'DECISIÓN 3 · LUNES 15:00', art:desk, screen:'notas', lines:() => [
+  dNotas:{place:'DECISIÓN 3 · LUNES 14:00', art:office, lines:() => [
+    ['rector','Las notas se cierran hoy a medianoche. Quiero las correctas en el sistema.'],
+    ['rivera','El respaldo del viernes las devuelve, pero escribe encima de los rastros.'],
+    ['laura','Hay estudiantes que pueden perder la beca si no se corrigen.']],
+    choices:() => ({
+      a:{t:'Restaurar las notas ya', d:'Cargar el respaldo y cumplir el plazo.', next:'rRestaurar', set:{restaurado:true}},
+      b:{t:'Copiar primero el servidor', d:'Guardar el original y restaurar después.', next:'rCopiar'}})},
+  rRestaurar:{place:'LUNES 14:20 · NOTAS RESTAURADAS', art:desk, screen:'notas', next:'d3', lines:() => [
+    ['julian','Cargando el respaldo… listo. Las 14 notas están como el viernes.','restaurado'],
+    ['rivera','El rector queda tranquilo. Pero acabamos de escribir sobre la escena.']],
+    status:() => status('Plazo de notas cumplido.','Los estudiantes ven que sus notas volvieron a cambiar.')},
+  rCopiar:{place:'LUNES 14:20 · PRIMERO LA COPIA', art:desk, screen:'notas', next:'d3', lines:() => [
+    ['rivera','Primero una copia exacta del servidor. Se trabaja sobre la copia, nunca sobre el original.','copia'],
+    ['julian','Terminamos justo antes del cierre. Casi no llegamos.']],
+    status:() => status('Perdieron una hora, pero el original está intacto.','El rector se queja por la demora.')},
+
+  d3:{place:'DECISIÓN 4 · LUNES 15:00', art:desk, screen:'notas', lines:() => [
     ['julian', S.pc ? 'Todo apunta a Diego: es su puesto y fue quien más subió.' : 'Para mí está claro: Diego fue quien más subió.'],
     ['laura','Diego es un buen muchacho. Pero esas notas…'],
     ['rivera','Puedo escucharlo, o pedir los registros de ingreso y las cámaras.']],
     choices:() => ({
       a:{t:'Hablar con Diego', d:'Escuchar su versión hoy mismo.', next:'r3diego', set:{testigo:true, alerta:true}},
       b:{t:'Pedir ingresos y cámaras', d:'Prueba objetiva, pero la autorización tarda.', next:'r3pedido', set:{pedido:true}}})},
-  r3diego:{place:'LUNES 15:30 · CAFETERÍA', art:interview, next:'d4', lines:() => [
+  r3diego:{place:'LUNES 15:30 · CAFETERÍA', art:interview, next:'dSesion', lines:() => [
     ['diego','Yo no cambié nada. El viernes estaba en mi casa.'],
     ['rivera','¿Alguien más usa su puesto en el laboratorio?'],
     ['diego','Andrés, el que era monitor. Su carné todavía abre la puerta.'],
     ['diego','Oiga… ya mis compañeros preguntan por qué estoy hablando con usted.']],
     status:() => status('Cámaras: se borran el martes a las 02:00.','El rumor salió de la cafetería. Puede llegar a Andrés.')},
-  r3pedido:{place:'LUNES 15:30 · SOLICITUD FORMAL', art:desk, screen:'notas', next:'d4', lines:() => [
+  r3pedido:{place:'LUNES 15:30 · SOLICITUD FORMAL', art:desk, screen:'notas', next:'dSesion', lines:() => [
     ['rivera','Pido por escrito que conserven el video y entreguen los registros de ingreso.'],
     ['julian','El video queda guardado, pero la autorización para verlo tarda hasta dos días.']],
     status:() => status('Video preservado. Acceso: pendiente.','Solo Rectoría sabe de la solicitud.')},
 
-  d4:{place:'DECISIÓN 4 · LUNES 18:00', art:office, lines:() => [
+  dSesion:{place:'DECISIÓN 5 · LUNES 16:30', art:lab, lines:() => [
+    ['julian','En LAB-PC07 quedó abierto un correo personal. Y no es el de la profesora.'],
+    ['julian','Un clic y vemos todo lo que envió. Nadie se va a enterar.'],
+    ['rivera','Es la cuenta privada de alguien, y no tengo autorización para abrirla.']],
+    choices:() => ({
+      a:{t:'Entrar a revisar el correo', d:'Conseguir las pruebas ahora mismo.', next:'rEntrar', set:{intruso:true}},
+      b:{t:'No tocarlo y pedir autorización', d:'Respetar la privacidad, aunque tarde.', next:'rEsperar'}})},
+  rEntrar:{place:'LUNES 16:45 · DENTRO DEL CORREO', art:desk, screen:'personal', next:'d4', lines:() => [
+    ['julian','¡Aquí está! El correo falso salió de esta cuenta. Es de Andrés Salas.'],
+    ['rivera','Ahora sabemos quién fue. Falta ver si un juez acepta cómo lo supimos.']],
+    status:() => status('Respuesta inmediata.','Andrés puede ver que alguien abrió su cuenta.')},
+  rEsperar:{place:'LUNES 16:45 · SIN TOCAR', art:lab, next:'d4', lines:() => [
+    ['rivera','Fotografío la pantalla, bloqueo el equipo y pido la orden. No leo nada.'],
+    ['julian','Lo teníamos a un clic…']],
+    status:() => status('La autorización puede tardar semanas.','Nadie. La cuenta sigue sin abrirse.')},
+
+  d4:{place:'DECISIÓN 6 · LUNES 18:00', art:office, lines:() => [
     ['rector','Los padres ya están llamando. Necesito un nombre hoy.'],
     ['laura','Si se equivocan, le arruinan la vida a alguien. O a mí.'],
     ['rivera', S.pedido ? 'La autorización de las cámaras todavía no llega.' : 'Lo que tengo es parcial.']],
     choices:() => ({
       a:{t:'Entregar un informe preliminar', d:'Medidas hoy, con lo que hay en la mano.', next:'r4hoy'},
       b:{t:'Pedir 48 horas más', d:'Analizar a fondo, con el reloj en contra.', next:'r4espera', set:s => ({espera:true, carne:s.pedido, video:s.pedido})}})},
-  r4hoy:{place:'LUNES 19:00 · INFORME PRELIMINAR', art:office, next:'d5', lines:() => [
+  r4hoy:{place:'LUNES 19:00 · INFORME PRELIMINAR', art:office, next:'dCustodia', lines:() => [
     ['rivera','Entrego lo que tengo hoy y dejo escrito lo que falta por comprobar.'],
     ['rector', haciaAndres() ? 'Entonces hay un nombre: Andrés. Cambien todas las claves.' : S.pc ? 'Entonces el equipo y la nota apuntan a Diego. Cambien todas las claves.' : 'Entonces la nota apunta a Diego. Cambien todas las claves.']],
     status:() => status('Se cierra la ventana: lo que no se preservó se pierde.','Toda la dirección conoce el informe.')},
-  r4espera:{place:'MIÉRCOLES 18:00 · 48 HORAS DESPUÉS', art:desk, next:() => segundoAtaque() ? 'ataque' : 'd5',
+  r4espera:{place:'MIÉRCOLES 18:00 · 48 HORAS DESPUÉS', art:desk, next:() => segundoAtaque() ? 'ataque' : 'dCustodia',
     lines:() => S.pedido ? [
       ['julian','Llegó la autorización. Mire el control de ingreso.','carne'],
       ['rivera','El carné de un ex monitor, quince minutos antes del acceso.'],
@@ -434,12 +473,28 @@ const SCENES = {
       ['laura','Dos días más y sigo siendo sospechosa.']],
     status:() => status(S.pedido ? 'El video preservado ya está analizado.' : 'Las cámaras se sobrescribieron.', S.alerta ? 'El atacante ha tenido dos días para reaccionar.' : 'El atacante no parece saberlo.')},
 
-  d5:{place:'DECISIÓN 5 · EL CIERRE', art:office, lines:() => [
+  dCustodia:{place:'DECISIÓN 7 · LAS PRUEBAS', art:desk, screen:'notas', lines:() => [
+    ['laura','Rectoría quiere las pruebas en su correo en diez minutos.'],
+    ['rivera','Puedo mandar capturas ya, o sellar cada evidencia con acta y huella digital.'],
+    ['julian','Con el acta nos quedamos hasta la madrugada.']],
+    choices:() => ({
+      a:{t:'Sellar con acta y huella digital', d:'Cadena de custodia completa, aunque tome horas.', next:'rSellar', set:{custodia:true}},
+      b:{t:'Mandar capturas de pantalla', d:'Rápido y fácil de entender.', next:'rCapturas'}})},
+  rSellar:{place:'CADENA DE CUSTODIA', art:desk, screen:'acta', next:'d5', lines:() => [
+    ['rivera','Quién la recogió, cuándo, dónde se guarda y quién la ha tocado. Todo firmado.'],
+    ['laura','Por fin algo que nadie podrá decir que yo inventé.']],
+    status:() => status('Quedó listo en la madrugada.','Rectoría protesta por la espera.')},
+  rCapturas:{place:'ENVÍO RÁPIDO', art:desk, screen:'capturas', next:'d5', lines:() => [
+    ['julian','Enviadas. Rectoría ya las está reenviando.'],
+    ['rivera','Una captura se puede editar. Nadie podrá asegurar que es la original.']],
+    status:() => status('Entregado en diez minutos.','Las capturas circulan de correo en correo.')},
+
+  d5:{place:'DECISIÓN 8 · EL CIERRE', art:office, lines:() => [
     ['rector','¿Presentamos denuncia o arreglamos esto puertas adentro?'],
     ['rivera',`Una denuncia contra ${sospechoso()} pondrá a prueba cada evidencia.`]],
     choices:() => ({
       a:{t:`Denunciar formalmente a ${sospechoso()}`, d:'Abrir un proceso con nombre propio.', next:() => denuncia()},
-      b:{t:'Contener y reforzar', d:'Corregir notas y accesos sin señalar a nadie.', next:'fContener'}})},
+      b:{t:'Contener y reforzar', d:'Corregir notas y accesos sin señalar a nadie.', next:() => S.phishing || S.video ? 'fContener' : 'fLaura'}})},
 
   ataque:{place:'MIÉRCOLES 02:09', art:desk, screen:'ataque', dark:true, next:'fAtaque', lines:() => [
     ['julian','¡Volvieron! El sistema ya estaba en línea y nadie había cambiado la clave.'],
@@ -449,16 +504,21 @@ const SCENES = {
 /* ---------- finales ---------- */
 const segundoAtaque = () => S.espera && S.alerta && !S.phishing;
 function denuncia() {
+  if (S.intruso) return 'fIntruso';
   if (!haciaAndres()) return 'fDiego';
   const solido = S.video || (S.disco && (S.testigo || S.carne));
-  return solido ? 'fSolido' : 'fSinPrueba';
+  if (!solido) return 'fSinPrueba';
+  return S.custodia && !S.restaurado ? 'fSolido' : 'fCadena';
 }
 const FINALES = {
   fSolido:['El caso se sostiene','Andrés queda vinculado con pruebas que resisten la revisión. Las notas se restauran y la profesora queda libre de sospecha.','#2f8f63'],
   fSinPrueba:['Todos saben, nadie puede probarlo','Hay un nombre, pero un testimonio o un carné no bastan para mostrar quién tecleó. La denuncia se archiva.','#b8862b'],
   fDiego:['El nombre equivocado','Sancionan a Diego. Semanas después se sabe que otra persona usaba ese puesto, y que sigue con acceso al laboratorio.','#c93c45'],
   fContener:['Puerta cerrada, caso abierto','Las notas se corrigen, las claves cambian y se desactivan los carnés antiguos. Nadie sabrá oficialmente quién fue.','#2563c9'],
-  fAtaque:['Segundo ataque','Mientras la investigación esperaba, el atacante volvió con la misma clave y borró parte de los rastros.','#8a2f66']
+  fAtaque:['Segundo ataque','Mientras la investigación esperaba, el atacante volvió con la misma clave y borró parte de los rastros.','#8a2f66'],
+  fIntruso:['El investigador investigado','Abrir un correo ajeno sin autorización anula las pruebas. Andrés queda libre y denuncia al perito por violar su privacidad.','#7a3b2e'],
+  fCadena:['Se rompió la cadena','Las pruebas señalaban a Andrés, pero la defensa demuestra que pudieron alterarse. El juez las descarta.','#a0522d'],
+  fLaura:['La duda se queda con la profesora','Se cambian las claves y se cierra el caso, pero nunca se demuestra cómo usaron su cuenta. Para muchos, fue ella.','#6b5b95']
 };
 
 /* ---------- votación desde los celulares ---------- */
@@ -633,7 +693,7 @@ function start(id) {
   if ($('screen')) {
     $('screen').innerHTML = s.screen ? SCREENS[s.screen] : SCREENS.apagado;
     setHand(...REST);
-    if (!S.mem && id !== 'r1a' && id !== 'escritorio' && id !== 'd1') { $('power').classList.remove('led'); $('power').setAttribute('fill', '#333'); }
+    if (!S.mem && !S.restaurado && id !== 'rCopiar' && id !== 'r1a'&& id !== 'escritorio' && id !== 'd1') { $('power').classList.remove('led'); $('power').setAttribute('fill', '#333'); }
   }
   if (s.act === 'apagar') later(() => moveHand(1205, 590), 900);
   if (s.act === 'capturar') {
