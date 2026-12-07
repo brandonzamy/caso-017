@@ -547,18 +547,18 @@ function setupVoting() {
   $('lobby').querySelector('.url').textContent = url;
 
   const warn = $('lobby').querySelector('.warn');
-  if (location.protocol === 'file:' || /^(localhost|127\.)/.test(location.hostname)) {
-    warn.textContent = 'Este QR solo funciona cuando la página esté publicada en internet.';
-    warn.hidden = false;
-  }
+  const local = location.protocol === 'file:' || /^(localhost|127\.)/.test(location.hostname);
+  const notice = text => { warn.textContent = text; warn.hidden = !text; };
+  const normal = () => notice(local ? 'Este QR solo funciona cuando la página esté publicada en internet.' : '');
+  normal();
 
   listen(topic(sala, 'votos'), 'vote', v => {
     if (!vote.open || v.round !== vote.round || (v.k !== 'a' && v.k !== 'b')) return;
     phones.add(v.id); votes.set(v.id, v.k); drawVotes();
   }, ok => {
-    if (ok) return publish();
-    warn.textContent = 'Sin conexión con Supabase. Revisa internet y que el proyecto esté activo.';
-    warn.hidden = false;
+    // el primer intento puede fallar y reconectar solo: el aviso se quita al lograrlo
+    if (ok) { normal(); return publish(); }
+    notice('Sin conexión con Supabase. Revisa internet y que el proyecto esté activo.');
   }).on('broadcast', {event:'hello'}, m => { phones.add(m.payload.id); drawVotes(); publish(); });
 
   // recordatorio periódico para celulares que se bloquearon o perdieron un aviso
