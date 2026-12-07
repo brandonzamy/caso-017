@@ -467,7 +467,7 @@ let sala = localStorage.getItem('sala');
 if (!sala) localStorage.setItem('sala', sala = Math.random().toString(36).slice(2, 8));
 
 const phones = new Set(), votes = new Map();
-let vote = {round:'', open:false}, openedAt = 0, publishing;
+let vote = {round:'', open:false}, openedAt = 0, publishing, allIn;
 
 /* agrupa avisos seguidos, para no saturar cuando entran muchos a la vez */
 function publish() {
@@ -506,12 +506,32 @@ function openVote(opts) {
   drawVotes(); publish();
 }
 
+const winner = () => { const n = counts(); return n.a === n.b ? null : n.a > n.b ? 'a' : 'b'; };
+
+/* cierra, anuncia el resultado y sigue sola por la opción ganadora */
 function closeVote() {
+  if (!vote.open) return;
   clearInterval(ticking);
   vote = {...vote, open:false};
   $('timer').textContent = '¡Ya!';
-  $('next').hidden = false;
   drawVotes(); publish();
+
+  const k = winner();
+  $('who').textContent = 'Resultado de la votación';
+  $('who').style.background = k === 'a' ? '#c93c45' : k === 'b' ? '#2563c9' : '#555';
+  $('line').textContent = k ? `Eligieron ${k.toUpperCase()}: ${vote[k]}`
+    : votes.size ? 'Empate. Elijan A o B en la pantalla.' : 'Nadie votó. Elijan A o B en la pantalla.';
+  // later() se cancela solo si se retrocede, se reinicia o se elige antes
+  if (k) later(() => choose(k), 4000);
+}
+
+/* si ya votaron todos los conectados, cierra sin esperar el reloj */
+function checkAllVoted() {
+  clearTimeout(allIn);
+  if (!vote.open || !votes.size || votes.size < phones.size) return;
+  // un momento de margen por si alguien quiere cambiar su voto
+  later(closeVote, 1500);
+  allIn = actions.at(-1);
 }
 
 function resetVote() {
@@ -528,8 +548,7 @@ function advanceVote() {
     if (Date.now() - openedAt > 3000) closeVote();
     return;
   }
-  const n = counts();
-  if (n.a !== n.b) choose(n.a > n.b ? 'a' : 'b');
+  if (winner()) choose(winner());
 }
 
 function showLobby(show) {
@@ -554,12 +573,12 @@ function setupVoting() {
 
   listen(topic(sala, 'votos'), 'vote', v => {
     if (!vote.open || v.round !== vote.round || (v.k !== 'a' && v.k !== 'b')) return;
-    phones.add(v.id); votes.set(v.id, v.k); drawVotes();
+    phones.add(v.id); votes.set(v.id, v.k); drawVotes(); checkAllVoted();
   }, ok => {
     // el primer intento puede fallar y reconectar solo: el aviso se quita al lograrlo
     if (ok) { normal(); return publish(); }
     notice('Sin conexión con Supabase. Revisa internet y que el proyecto esté activo.');
-  }).on('broadcast', {event:'hello'}, m => { phones.add(m.payload.id); drawVotes(); publish(); });
+  }).on('broadcast', {event:'hello'}, m => { phones.add(m.payload.id); drawVotes(); publish(); checkAllVoted(); });
 
   // recordatorio periódico para celulares que se bloquearon o perdieron un aviso
   setInterval(publish, 4000);
