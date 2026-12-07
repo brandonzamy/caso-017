@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Votar · Caso 017</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{min-height:100dvh;display:flex;flex-direction:column;gap:14px;padding:16px;background:#14181f;color:#fff;font-family:system-ui,sans-serif;text-align:center}
+#msg{font-size:22px;line-height:1.4;padding:8px}
+#buttons{flex:1;display:flex;flex-direction:column;gap:14px}
+button{flex:1;border:6px solid transparent;border-radius:22px;color:#fff;font:700 24px system-ui,sans-serif;padding:18px;touch-action:manipulation}
+button b{display:block;font-size:72px;line-height:1}
+#a{background:#c93c45}#b{background:#2563c9}
+button.picked{border-color:#f2c14e}
+#buttons.voted button:not(.picked){opacity:.4}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<p id="msg" role="status">Conectando…</p>
+<div id="buttons" hidden>
+  <button id="a"><b>A</b><span></span></button>
+  <button id="b"><b>B</b><span></span></button>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="config.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const sala = new URLSearchParams(location.search).get('s');
+
+/* identificador anónimo del celular, solo para contar un voto por equipo */
+let id = localStorage.getItem('voter');
+if (!id) localStorage.setItem('voter', id = Math.random().toString(36).slice(2));
+
+let state = {}, pick = null;
+
+function draw(error) {
+  $('buttons').hidden = !state.open;
+  for (const k of ['a','b']) {
+    $(k).classList.toggle('picked', pick === k);
+    $(k).querySelector('span').textContent = state[k] || '';
+  }
+  $('buttons').classList.toggle('voted', !!pick);
+  $('msg').textContent = error ? 'No se envió. Toca otra vez.'
+    : !state.open ? 'Estás dentro. Mira la pantalla y espera la próxima decisión.'
+    : pick ? 'Voto enviado. Puedes cambiarlo hasta que cierre.'
+    : '¿Qué hacemos?';
+}
+
+async function vote(k) {
+  pick = k; draw();
+  try { await send(topic(sala, 'votos'), 'vote', {id, round: state.round, k}); }
+  catch { pick = null; draw(true); }
+}
+$('a').onclick = () => vote('a');
+$('b').onclick = () => vote('b');
+
+if (!sala) $('msg').textContent = 'Escanea el código QR de la pantalla.';
+else if (!window.supabase) $('msg').textContent = 'No hay conexión. Recarga la página.';
+else listen(topic(sala, 'estado'), 'state', s => {
+  if (s.round !== state.round) pick = null;
+  state = s; draw();
+}, ok => {
+  if (ok) { draw(); send(topic(sala, 'votos'), 'hello', {id}).catch(() => {}); }
+  else $('msg').textContent = 'Reconectando…';
+});
+</script>
+</body>
+</html>

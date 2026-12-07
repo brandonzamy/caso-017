@@ -1,0 +1,752 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Caso 017: Notas fantasma</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;overflow:hidden;background:#000;font-family:"Segoe UI",system-ui,sans-serif;color:#fff}
+#stage{position:absolute;left:50%;top:50%;width:1600px;height:900px;overflow:hidden;background:#222}
+#world{position:absolute;inset:0;transform-origin:800px 430px;transition:filter 1s}
+#world svg{position:absolute;inset:0}
+#world.push{animation:push 1.4s cubic-bezier(.2,.7,.2,1) both}
+@keyframes push{from{transform:scale(1.12);filter:blur(5px)}}
+#stage.dark #world{filter:brightness(.5) saturate(.5)}
+
+.breathe{animation:breathe 3.6s ease-in-out infinite}
+@keyframes breathe{50%{transform:translateY(-5px)}}
+.eyes{animation:blink 4.3s infinite;transform-box:fill-box;transform-origin:center}
+@keyframes blink{0%,94%,100%{transform:scaleY(1)}96%{transform:scaleY(.1)}}
+.talk .mouth-closed{display:none}
+.mouth-open{display:none;transform-box:fill-box;transform-origin:center;animation:talk .28s infinite}
+.talk .mouth-open{display:block}
+@keyframes talk{50%{transform:scaleY(.3)}}
+.led{animation:led .8s steps(1) infinite}
+@keyframes led{50%{opacity:.2}}
+
+/* monitor */
+#screen{position:absolute;left:510px;top:268px;width:580px;height:340px;background:#e9edf3;color:#1d2635;overflow:hidden;font-size:17px}
+.bar{background:#1f3a5f;color:#fff;padding:9px 16px;font-size:15px;display:flex;justify-content:space-between}
+.view{padding:16px 20px}
+.view h3{font-size:20px;margin-bottom:10px}
+table{width:100%;border-collapse:collapse}
+td,th{text-align:left;padding:8px 6px;border-bottom:1px solid #cbd3df}
+th{font-size:13px;color:#667}
+.hot{background:#ffe08a;font-weight:700}
+.alert{margin-top:14px;padding:11px 14px;border-radius:6px;background:#fde3e3;color:#a11d24;font-weight:600}
+.alert.ok{background:#dcf3e6;color:#14603d}
+.progress{height:22px;border-radius:11px;background:#cbd3df;overflow:hidden;margin:18px 0 12px}
+.progress i{display:block;height:100%;background:#2563c9;transform-origin:left;animation:fill 3.5s linear both}
+@keyframes fill{from{transform:scaleX(0)}}
+.off{position:absolute;inset:0;background:#06080b;animation:crt .6s ease-in both}
+@keyframes crt{0%{clip-path:inset(50% 0 50% 0);background:#fff}40%{clip-path:inset(0);background:#fff}100%{background:#06080b}}
+.late{animation:appear .5s both;animation-delay:var(--d)}
+@keyframes appear{from{opacity:0;transform:translateY(10px)}}
+
+/* diálogo */
+#dialog{position:absolute;top:30px;left:260px;width:1080px;min-height:140px;background:#fffdf8;color:#1b1e26;
+  border-radius:22px;padding:20px 34px 22px;box-shadow:0 14px 40px #0007}
+#dialog::after{content:"";position:absolute;bottom:-24px;left:var(--tail,50%);border:14px solid transparent;border-top:18px solid #fffdf8;transform:translateY(6px)}
+#who{display:inline-block;font-weight:700;font-size:19px;color:#fff;border-radius:8px;padding:3px 14px;margin-bottom:8px}
+#line{font-size:30px;line-height:1.35}
+#place{position:absolute;right:24px;bottom:72px;background:#000b;border-left:6px solid #f2c14e;padding:10px 18px;font:20px Consolas,monospace}
+
+/* decisión */
+#choices{position:absolute;left:60px;right:60px;bottom:66px;display:grid;grid-template-columns:1fr 1fr;gap:300px}
+.choice{display:flex;gap:22px;align-items:center;text-align:left;border:4px solid #fff;border-radius:20px;color:#fff;
+  padding:24px 28px;font-family:inherit;cursor:pointer;box-shadow:0 12px 30px #0009;animation:appear .5s both;transition:transform .15s}
+.choice:hover,.choice:focus-visible{transform:translateY(-8px);outline:5px solid #f2c14e}
+.choice.a{background:#c93c45}.choice.b{background:#2563c9;animation-delay:.2s}
+.choice b{display:block;font-size:30px;line-height:1.2}
+.choice span{font-size:20px}
+.key{display:grid;place-items:center;flex:none;width:66px;height:66px;border-radius:14px;background:#fff;color:#111;font:700 38px Consolas,monospace;font-style:normal}
+#timer{position:absolute;left:740px;bottom:100px;width:120px;height:120px;border-radius:50%;background:#14181f;border:8px solid #f2c14e;
+  display:grid;place-items:center;font:700 46px Consolas,monospace}
+
+#status{position:absolute;left:60px;right:60px;bottom:66px;display:grid;grid-template-columns:repeat(3,1fr);gap:20px}
+#status div{background:#10141cee;border-top:5px solid #f2c14e;padding:16px 22px;font-size:21px;line-height:1.35;animation:appear .5s both}
+#status div:nth-child(2){animation-delay:.25s}#status div:nth-child(3){animation-delay:.5s}
+#status small{display:block;color:#f2c14e;font:15px Consolas,monospace;margin-bottom:6px}
+
+#next{position:absolute;right:24px;bottom:14px;border:0;border-radius:10px;background:#f2c14e;color:#111;font:700 20px "Segoe UI",sans-serif;padding:10px 24px;cursor:pointer}
+#hint{position:absolute;left:24px;bottom:6px;font:13px Consolas,monospace;color:#ddd;text-shadow:0 1px 3px #000}
+#final{position:absolute;inset:0;display:grid;place-items:center;background:#0009}
+#final article{width:1240px;background:#fffdf8;color:#1b1e26;border-radius:20px;border-top:18px solid;padding:38px 56px;animation:appear .6s both}
+#final h2{font:400 58px Georgia,serif;margin:6px 0 12px}
+#final p,#final li{font-size:23px;line-height:1.45}
+#final small{font:700 15px Consolas,monospace;color:#6a6458}
+#final .cols{display:grid;grid-template-columns:1fr 1fr;gap:44px;margin-top:24px;border-top:1px solid #0002;padding-top:20px}
+#final ol{padding-left:26px}
+#final .truth{margin-top:18px;background:#f2e9d3;padding:14px 18px;border-radius:8px}
+#final .again{margin-top:22px;font-size:19px;color:#6a6458}
+/* votación */
+.count{margin-left:auto;font:700 46px Consolas,monospace;font-style:normal}
+.choice.win{outline:7px solid #f2c14e;transform:translateY(-8px)}
+.choice.lose{opacity:.45;animation:none}
+#tally{position:absolute;left:660px;width:280px;bottom:66px;text-align:center;font:17px Consolas,monospace;text-shadow:0 1px 3px #000}
+#join{position:absolute;left:30px;top:30px;width:190px;background:#fff;color:#111;border-radius:14px;padding:10px;text-align:center;font-weight:700;font-size:15px;cursor:pointer}
+#join svg,#lobby .qr svg{display:block;width:100%;height:auto}
+#lobby{position:absolute;inset:0;z-index:2;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;background:#14181ff5}
+#lobby h2{font:400 54px Georgia,serif}
+#lobby .qr{width:460px;background:#fff;border-radius:20px;padding:20px}
+#lobby p{font-size:24px}
+#lobby .warn{color:#f2c14e}
+#lobby button{border:0;border-radius:12px;background:#f2c14e;color:#111;font:700 26px "Segoe UI",sans-serif;padding:12px 40px;cursor:pointer}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*{animation-duration:.01s!important;animation-delay:0s!important;animation-iteration-count:1!important}}
+</style>
+</head>
+<body>
+<main id="stage">
+  <div id="world"></div>
+  <div id="place"></div>
+  <div id="dialog" aria-live="polite"><div id="who"></div><p id="line"></p></div>
+  <div id="choices" hidden>
+    <button class="choice a" data-choose="a"><i class="key">A</i><span><b>Apagar el servidor ya</b><span>Lo que pide Julián: que nadie toque nada más.</span></span><i class="count"></i></button>
+    <button class="choice b" data-choose="b"><i class="key">B</i><span><b>Aislarlo y capturar la memoria</b><span>Lo que pide Laura: saber quién está dentro.</span></span><i class="count"></i></button>
+  </div>
+  <div id="timer" hidden></div>
+  <div id="tally" hidden></div>
+  <div id="status" hidden></div>
+  <div id="final" hidden></div>
+  <button id="next">Continuar →</button>
+  <div id="join" title="Ampliar QR (Q)" hidden></div>
+  <div id="lobby" hidden>
+    <h2>Escanea para votar</h2>
+    <div class="qr"></div>
+    <p class="url"></p>
+    <p class="people"></p>
+    <p class="warn" hidden></p>
+    <button>Jugar →</button>
+  </div>
+  <div id="hint">Espacio: avanzar · ←: volver · A / B: elegir · R: reiniciar · Q: código QR · F: pantalla completa</div>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
+<script src="config.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+
+/* ---------- personajes ---------- */
+const CAST = {
+  laura:{name:'Profesora Laura Medina', color:'#8a4f9e', skin:'#c98f6b', hair:'#2e1d17', top:'#7d4b8f', shirt:'#f1e4d4', long:true, glasses:true},
+  julian:{name:'Julián, técnico de sistemas', color:'#2f7d6d', skin:'#e3ae86', hair:'#3a2a1c', top:'#2f7d6d', shirt:'#1f3d37', beard:true},
+  rivera:{name:'Det. Rivera, perito forense', color:'#a8662a', skin:'#a86f4c', hair:'#17120f', top:'#7a5a3c', shirt:'#e8e2d6', badge:true}
+};
+
+/* cabeza centrada en (0,0); el torso baja desde y=80 */
+function person(id, x, y, s = 1, mood = 'worried') {
+  const c = CAST[id];
+  const brows = mood === 'worried' ? 'M-38 -22 L-12 -30 M12 -30 L38 -22'
+              : mood === 'surprise' ? 'M-38 -34 Q-25 -44 -12 -34 M12 -34 Q25 -44 38 -34'
+              : 'M-38 -26 L-12 -26 M12 -26 L38 -26';
+  const mouth = mood === 'worried' ? 'M-18 40 Q0 30 18 40' : mood === 'surprise' ? 'M-8 36 a8 10 0 1 0 16 0 a8 10 0 1 0 -16 0' : 'M-18 36 Q0 44 18 36';
+  return `<g transform="translate(${x} ${y}) scale(${s})"><g class="breathe" data-who="${id}">
+    ${c.long ? `<path d="M-78 -20 Q-90 -100 0 -96 Q92 -100 80 -10 L92 120 Q50 140 40 90 L-40 90 Q-50 140 -94 122 Z" fill="${c.hair}"/>` : ''}
+    <path d="M-135 330 L-122 150 Q-112 96 -55 84 L-28 74 L28 74 L55 84 Q112 96 122 150 L135 330 Z" fill="${c.top}"/>
+    <path d="M-34 76 L0 150 L34 76 Z" fill="${c.shirt}"/>
+    <path d="M-34 76 L-52 130 L-18 118 L0 150 M34 76 L52 130 L18 118 L0 150" fill="none" stroke="#0004" stroke-width="5"/>
+    <path d="M-92 170 L-100 330 M92 170 L100 330" stroke="#0003" stroke-width="6" fill="none"/>
+    ${c.badge ? `<g transform="translate(46 160)"><rect width="58" height="70" rx="6" fill="#fff"/><rect x="8" y="8" width="42" height="28" fill="#9fb3c8"/><path d="M8 46h42M8 57h30" stroke="#333" stroke-width="4"/></g>` : ''}
+    <rect x="-24" y="40" width="48" height="50" rx="18" fill="${c.skin}"/>
+    <ellipse cx="-60" cy="2" rx="11" ry="17" fill="${c.skin}"/><ellipse cx="60" cy="2" rx="11" ry="17" fill="${c.skin}"/>
+    <path d="M-60 -20 Q-60 -78 0 -78 Q60 -78 60 -20 Q60 40 32 62 Q0 80 -32 62 Q-60 40 -60 -20Z" fill="${c.skin}"/>
+    ${c.beard ? `<path d="M-56 14 Q-44 76 0 78 Q44 76 56 14 Q38 40 24 30 Q0 22 -24 30 Q-38 40 -56 14Z" fill="${c.hair}"/>` : ''}
+    <path d="${c.long ? 'M-66 -8 Q-76 -92 4 -90 Q78 -88 66 -6 Q52 -48 20 -58 Q-14 -30 -66 -8Z' : 'M-62 -16 Q-74 -94 6 -92 Q76 -90 62 -16 Q54 -52 34 -56 Q0 -42 -46 -54 Q-58 -40 -62 -16Z'}" fill="${c.hair}"/>
+    <g class="eyes"><ellipse cx="-24" cy="-6" rx="6" ry="8" fill="#1c1410"/><ellipse cx="24" cy="-6" rx="6" ry="8" fill="#1c1410"/></g>
+    <path d="${brows}" stroke="${c.hair}" stroke-width="6" stroke-linecap="round" fill="none"/>
+    ${c.glasses ? `<g fill="none" stroke="#222" stroke-width="3.5"><rect x="-44" y="-22" width="38" height="31" rx="10"/><rect x="6" y="-22" width="38" height="31" rx="10"/><path d="M-6 -12h12"/></g>` : ''}
+    <path d="M-2 4 L-8 22 L4 23" fill="none" stroke="#0004" stroke-width="4" stroke-linecap="round"/>
+    <path class="mouth-closed" d="${mouth}" stroke="#5e2320" stroke-width="5" fill="${mood === 'surprise' ? '#5e2320' : 'none'}" stroke-linecap="round"/>
+    <ellipse class="mouth-open" cx="0" cy="40" rx="13" ry="10" fill="#5e2320"/>
+  </g></g>`;
+}
+
+/* ---------- escenarios ---------- */
+function room() {
+  let blinds = '';
+  for (let i = 0; i < 11; i++) blinds += `<rect x="96" y="${208 + i * 27}" width="308" height="9" fill="#d9c9a8"/>`;
+  return `
+    <defs>
+      <linearGradient id="wall" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3d4a5c"/><stop offset="1" stop-color="#5a6878"/></linearGradient>
+      <linearGradient id="sun" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffe3a3" stop-opacity=".4"/><stop offset="1" stop-color="#ffe3a3" stop-opacity="0"/></linearGradient>
+    </defs>
+    <rect width="1600" height="900" fill="url(#wall)"/>
+    <rect y="700" width="1600" height="200" fill="#3a2f29"/>
+    <rect x="80" y="190" width="340" height="320" fill="#a9d4f0" stroke="#2a323f" stroke-width="16"/>
+    <circle cx="170" cy="260" r="34" fill="#ffe08a"/>
+    <path d="M96 494 L96 400 L170 400 L170 350 L250 350 L250 430 L330 430 L330 380 L404 380 L404 494Z" fill="#6f8aa6"/>
+    ${blinds}
+    <path d="M420 200 L900 700 L430 700 L96 500Z" fill="url(#sun)"/>
+    <rect x="1190" y="190" width="330" height="440" fill="#1c2430" stroke="#2a323f" stroke-width="16"/>
+    ${[0, 1].map(i => `<g transform="translate(${1220 + i * 150} 220)"><rect width="120" height="390" fill="#2b3442"/>
+      ${[0,1,2,3,4,5,6,7].map(j => `<rect x="10" y="${14 + j * 46}" width="100" height="32" fill="#151b24"/><circle class="led" cx="24" cy="${30 + j * 46}" r="4" fill="#4cc38a" style="animation-delay:${(i + j) * .17}s"/>`).join('')}</g>`).join('')}
+    <circle cx="800" cy="215" r="34" fill="#eee" stroke="#222" stroke-width="7"/><path d="M800 215 V192 M800 215 L816 224" stroke="#222" stroke-width="5" stroke-linecap="round"/>`;
+}
+
+function entrance() {
+  return `<svg viewBox="0 0 1600 900" role="img" aria-label="El detective Rivera llega a la oficina donde esperan la profesora Laura y el técnico Julián">
+    ${room()}
+    <rect x="660" y="270" width="280" height="440" fill="#f3e2bd"/>
+    <path d="M660 270 L560 300 L560 740 L660 710Z" fill="#7b5738"/><circle cx="578" cy="520" r="9" fill="#e0bd5c"/>
+    <ellipse cx="800" cy="790" rx="210" ry="26" fill="#0005"/>
+    <path d="M740 600 L722 785 L778 785 L800 640 L822 785 L878 785 L860 600Z" fill="#28303d"/>
+    ${person('rivera', 800, 345, 1, 'calm')}
+    <g transform="translate(902 600)"><path d="M30 0 v-24 h54 v24" fill="none" stroke="#222" stroke-width="11"/><rect width="114" height="90" rx="10" fill="#3b2a20"/><rect x="46" y="34" width="22" height="18" fill="#e0bd5c"/></g>
+    ${person('julian', 330, 480, 1.15)}
+    ${person('laura', 1270, 480, 1.15)}
+  </svg>`;
+}
+
+function desk(mood = 'worried') {
+  let keys = '';
+  for (let r = 0; r < 4; r++) for (let i = 0; i < 15; i++) keys += `<rect x="${590 + i * 28 - r * 3}" y="${728 + r * 21}" width="23" height="16" rx="3" fill="#505968"/>`;
+  return `<svg viewBox="0 0 1600 900" role="img" aria-label="El detective frente al computador, con Julián a un lado y la profesora Laura al otro">
+    ${room()}
+    ${person('julian', 300, 370, 1.1, mood)}
+    ${person('laura', 1305, 370, 1.1, mood)}
+    <path d="M0 675 H1600 V900 H0Z" fill="#8a5f3d"/><path d="M0 675 H1600 V695 H0Z" fill="#a8774d"/>
+    <rect x="765" y="620" width="70" height="75" fill="#252b35"/><ellipse cx="800" cy="697" rx="130" ry="17" fill="#252b35"/>
+    <rect x="492" y="250" width="616" height="376" rx="18" fill="#171b22"/>
+    <g id="tower"><rect x="1140" y="520" width="130" height="200" rx="10" fill="#232a35" stroke="#495468" stroke-width="3"/>
+      <circle cx="1205" cy="560" r="19" fill="#11151c" stroke="#9aa6b8" stroke-width="4"/>
+      <circle id="power" class="led" cx="1205" cy="605" r="7" fill="#4cc38a"/>
+      <rect x="1165" y="640" width="80" height="10" rx="3" fill="#0b0e13"/>
+      <text x="1205" y="690" text-anchor="middle" fill="#fff" font-size="18" font-family="Consolas">SRV-NOTAS</text></g>
+    <path id="netcable" d="M1268 660 C1370 680 1420 620 1600 610" fill="none" stroke="#3b82f6" stroke-width="12" style="transition:transform .7s cubic-bezier(.5,0,.8,1)"/>
+    <g id="usb" opacity="0" style="transition:opacity .4s .8s"><rect x="1168" y="632" width="40" height="26" rx="4" fill="#e5484d"/><rect x="1178" y="622" width="20" height="12" fill="#cfd6e0"/></g>
+    <path d="M575 718 H1020 L1040 822 H555Z" fill="#2b313c"/>${keys}
+    <ellipse cx="1085" cy="775" rx="28" ry="40" fill="#2b313c"/>
+    <g transform="translate(1370 720)"><path d="M70 22 q40 5 4 44" fill="none" stroke="#e8e2d6" stroke-width="12"/><rect width="74" height="86" rx="12" fill="#e8e2d6"/><ellipse cx="37" cy="4" rx="35" ry="9" fill="#4a2e1d"/></g>
+    <g transform="translate(60 725) rotate(-6)"><rect width="190" height="120" fill="#f4efe4"/><path d="M20 30h150M20 55h150M20 80h100" stroke="#556" stroke-width="4"/></g>
+    <g id="armR"><path id="sleeveR" fill="none" stroke="#7a5a3c" stroke-width="64" stroke-linecap="round"/><g id="handR"></g></g>
+    <path d="M400 800 Q520 850 640 782" fill="none" stroke="#7a5a3c" stroke-width="64" stroke-linecap="round"/>
+    <g transform="translate(645 778)">${hand()}</g>
+    <g class="breathe">
+      <path d="M170 900 Q185 780 290 765 L420 765 Q525 780 545 900Z" fill="#7a5a3c"/>
+      <rect x="320" y="710" width="70" height="70" rx="24" fill="#a86f4c"/>
+      <ellipse cx="272" cy="672" rx="15" ry="23" fill="#a86f4c"/><ellipse cx="438" cy="672" rx="15" ry="23" fill="#a86f4c"/>
+      <path d="M270 665 Q268 565 355 565 Q442 565 440 665 Q440 750 355 755 Q270 750 270 665Z" fill="#17120f"/>
+      <path d="M290 765 L355 800 L420 765" fill="none" stroke="#0004" stroke-width="8"/>
+      <text x="355" y="855" text-anchor="middle" fill="#fff" font-size="23" font-weight="700" letter-spacing="3" font-family="Segoe UI">PERITO FORENSE</text>
+    </g>
+  </svg><div id="screen"></div>`;
+}
+
+function hand() {
+  return `<ellipse rx="34" ry="23" fill="#a86f4c"/><g stroke="#a86f4c" stroke-width="13" stroke-linecap="round"><path d="M-18 -10 L-22 -40"/><path d="M-2 -14 L-2 -48"/><path d="M14 -12 L18 -44"/><path d="M27 -5 L38 -30"/></g>`;
+}
+
+const REST = [940, 782];
+let handPos = [...REST], raf;
+function setHand(x, y) {
+  handPos = [x, y];
+  $('sleeveR').setAttribute('d', `M480 815 Q${(480 + x) / 2 + 30} ${Math.max(y, 800) + 75} ${x} ${y + 8}`);
+  $('handR').setAttribute('transform', `translate(${x} ${y})`);
+}
+function moveHand(x, y, ms = 900) {
+  cancelAnimationFrame(raf);
+  const [sx, sy] = handPos, t0 = performance.now();
+  (function step(t) {
+    const k = Math.min(1, Math.max(0, (t - t0) / ms)), e = k < .5 ? 2 * k * k : 1 - (-2 * k + 2) ** 2 / 2;
+    setHand(sx + (x - sx) * e, sy + (y - sy) * e);
+    if (k < 1) raf = requestAnimationFrame(step);
+  })(t0);
+}
+
+/* ---------- pantallas del computador ---------- */
+const bar = t => `<div class="bar"><span>${t}</span><span>lun 08:07</span></div>`;
+const SCREENS = {
+  notas: bar('Sistema académico · Programación I') + `<div class="view"><table>
+    <tr><th>ESTUDIANTE</th><th>REGISTRADA</th><th>ACTUAL</th></tr>
+    <tr><td>Diego R.</td><td>2,1</td><td class="hot">4,6</td></tr>
+    <tr><td>Valentina P.</td><td>3,0</td><td class="hot">3,9</td></tr>
+    <tr><td>Samuel T.</td><td>2,7</td><td class="hot">3,5</td></tr>
+    <tr><td>Mariana G.</td><td>3,4</td><td class="hot">4,2</td></tr></table>
+    <div class="alert">Modificado por lmedina · sábado 02:15</div></div>`,
+  sesion: bar('SRV-NOTAS · Monitor de conexiones') + `<div class="view"><h3>Sesiones abiertas</h3><table>
+    <tr><th>CUENTA</th><th>ORIGEN</th><th>DESDE</th></tr>
+    <tr><td>admin.julian</td><td>consola local</td><td>lun 07:50</td></tr>
+    <tr><td class="hot">lmedina</td><td class="hot">sin identificar</td><td class="hot">sáb 02:13</td></tr></table>
+    <div class="alert">La cuenta de la profesora sigue conectada</div></div>`,
+  apagado: `<div class="off"></div>`,
+  captura: bar('Captura de memoria · SRV-NOTAS') + `<div class="view"><h3>Red aislada. Copiando memoria a USB…</h3>
+    <div class="progress"><i></i></div>
+    <p class="late" style="--d:3.6s">Huella SHA-256 registrada</p>
+    <table class="late" style="--d:4.3s;margin-top:8px"><tr><td>cuenta</td><td>lmedina</td></tr><tr><td>origen</td><td>10.20.5.37</td></tr><tr><td>equipo</td><td class="hot">LAB-PC07</td></tr></table></div>`
+};
+
+/* ---------- más personajes y lugares ---------- */
+Object.assign(CAST, {
+  diego:{name:'Diego, estudiante', color:'#b2562f', skin:'#d49a74', hair:'#1f1712', top:'#b2562f', shirt:'#f1e4d4'},
+  rector:{name:'Rector Ospina', color:'#44506b', skin:'#e8bb98', hair:'#b9bcc4', top:'#323c55', shirt:'#fff', glasses:true},
+  andres:{name:'Andrés, ex monitor', color:'#555', skin:'#c8946e', hair:'#241a14', top:'#454b55', shirt:'#2b2f36'}
+});
+
+const svg = (label, body) => `<svg viewBox="0 0 1600 900" role="img" aria-label="${label}">${body}</svg>`;
+
+function lab() {
+  const pc = (x, y, hot) => `<g transform="translate(${x} ${y})"><rect width="190" height="120" rx="8" fill="#12161d"/>
+    <rect x="10" y="10" width="170" height="100" fill="${hot ? '#f2c14e' : '#2d4a6b'}"/><rect x="80" y="120" width="30" height="26" fill="#222"/>
+    <rect x="-20" y="146" width="230" height="16" fill="#8a5f3d"/>${hot ? '<text x="95" y="68" text-anchor="middle" font-size="26" font-family="Consolas" fill="#222">LAB-PC07</text>' : ''}</g>`;
+  return svg('El detective y Julián en el laboratorio de computadores',
+    `<rect width="1600" height="900" fill="#2c3646"/><rect y="640" width="1600" height="260" fill="#38302b"/>
+    ${[120, 400, 680, 960, 1240].map(x => pc(x, 250)).join('')}${[220, 700, 1180].map((x, i) => pc(x, 470, i === 1)).join('')}
+    <g>${person('julian', 450, 560, 1.15)}</g><g>${person('rivera', 1150, 560, 1.15, 'calm')}</g>`);
+}
+
+function interview() {
+  return svg('El detective habla con Diego en la cafetería',
+    `${room()}<g>${person('diego', 480, 420, 1.35)}</g><g>${person('rivera', 1120, 420, 1.35, 'calm')}</g>
+    <path d="M0 720 H1600 V900 H0Z" fill="#8a5f3d"/><path d="M0 720 H1600 V740 H0Z" fill="#a8774d"/>
+    <g transform="translate(760 700)"><rect width="74" height="80" rx="12" fill="#e8e2d6"/><ellipse cx="37" cy="4" rx="35" ry="9" fill="#4a2e1d"/></g>`);
+}
+
+function office() {
+  return svg('El rector exige un nombre al detective y a la profesora',
+    `${room()}<g>${person('laura', 330, 430, 1.15)}</g><g>${person('rector', 800, 390, 1.3, 'calm')}</g><g>${person('rivera', 1260, 430, 1.15, 'calm')}</g>
+    <path d="M430 660 H1170 L1220 900 H380Z" fill="#5b3a24"/><rect x="430" y="650" width="740" height="22" fill="#7c5033"/>
+    <rect x="690" y="700" width="220" height="50" rx="6" fill="#e0bd5c"/><text x="800" y="734" text-anchor="middle" font-size="26" font-family="Segoe UI" fill="#222">RECTORÍA</text>`);
+}
+
+/* ---------- pantallas nuevas ---------- */
+const rows = (head, data) => bar(head) + `<div class="view"><table>${data.map((r, i) => `<tr class="late" style="--d:${.2 + i * .35}s">${r.map(c => c.startsWith('*') ? `<td class="hot">${c.slice(1)}</td>` : `<td>${c}</td>`).join('')}</tr>`).join('')}</table></div>`;
+
+Object.assign(SCREENS, {
+  registros: rows('SRV-NOTAS · Registro de accesos', [['sáb 02:13','lmedina','acceso correcto'],['origen','10.20.5.37','*LAB-PC07'],['intentos fallidos','0',''],['equipo asignado a','*Diego R.','']]),
+  correo: bar('Correo de lmedina · jueves 16:12') + `<div class="view"><h3>Soporte TI: su clave vence hoy</h3><p>De: soporte@unive<span class="hot">rs1</span>dad-ayuda.com</p><p style="margin-top:14px">«Ingrese aquí para no perder el acceso a sus notas.»</p><div class="alert late" style="--d:.8s">16:15 · La profesora escribió su clave en esa página</div></div>`,
+  disco: rows('Imagen de disco · LAB-PC07', [['archivo','*claves.txt'],['contenido','clave de lmedina'],['creado','jue 16:16'],['usuario local','monitor'],['huella SHA-256','registrada']]),
+  carne: rows('Control de ingreso · Laboratorio', [['HORA','CARNÉ','ESTADO'],['sáb 01:58','*A. Salas','*ex monitor, no desactivado'],['sáb 02:47','A. Salas','salida']]),
+  camara: bar('Cámara pasillo · sáb 01:57') + `<svg viewBox="0 0 580 300" width="580" height="300"><rect width="580" height="300" fill="#30363a"/><path d="M0 300L200 120H380L580 300Z" fill="#464d52"/><rect x="240" y="60" width="100" height="120" fill="#22272b"/><g transform="translate(290 125) scale(.5)">${person('andres', 0, 0, 1, 'calm')}</g><text x="16" y="32" font-family="Consolas" font-size="18" fill="#fff">CAM-03  01:57:41</text><rect class="led" x="540" y="18" width="14" height="14" fill="#e5484d"/></svg>`,
+  borrado: bar('Cámara pasillo · sáb 01:57') + `<div class="view"><div class="alert">Grabación sobrescrita el martes a las 02:00</div></div>`,
+  ataque: bar('Sistema académico · ALERTA') + `<div class="view"><h3>miércoles 02:09</h3><div class="alert">Nuevo acceso con la cuenta lmedina</div><div class="alert late" style="--d:.8s">Registros borrados · 31 notas modificadas</div></div>`
+});
+
+/* ---------- guion ---------- */
+const FRESH = () => ({mem:false, pc:false, phishing:false, disco:false, testigo:false, pedido:false, carne:false, video:false, alerta:false, espera:false, path:[]});
+let S = FRESH();
+
+const pruebas = () => [S.mem && 'memoria', S.pc && 'equipo LAB-PC07', S.phishing && 'correo falso', S.disco && 'disco del laboratorio',
+  S.testigo && 'testimonio de Diego', S.carne && 'registro de carné', S.video && 'video del pasillo'].filter(Boolean).join(', ') || 'Solo las notas alteradas.';
+const status = (tiempo, alerta) => [['PRUEBAS EN MANO', pruebas()], ['TIEMPO', tiempo], ['QUIÉN ESTÁ ALERTADO', alerta]];
+const haciaAndres = () => S.testigo || S.carne || S.video;
+const sospechoso = () => haciaAndres() ? 'Andrés' : 'Diego';
+
+/* líneas: [quién, texto, pantalla]. La última puede mostrar el estado. */
+const SCENES = {
+  llegada:{place:'LUNES 08:00 · COORDINACIÓN ACADÉMICA', art:entrance, next:'escritorio', lines:() => [
+    ['laura','Detective, gracias por venir. Cambiaron 14 notas y el sistema dice que fui yo.'],
+    ['julian','Fue con su usuario y su contraseña, un sábado a las dos de la mañana.'],
+    ['laura','¡Yo estaba dormida! Si no lo demuestran, pierdo mi trabajo.'],
+    ['rivera','Entonces no supongamos nada. Muéstrenme el computador.']]},
+  escritorio:{place:'LUNES 08:07 · FRENTE AL SERVIDOR', art:desk, screen:'notas', next:'d1', lines:() => [
+    ['laura','Mire. Diego tenía 2,1 el viernes. Hoy aparece con 4,6.'],
+    ['rivera','Antes de tocar las notas quiero ver quién está conectado.','sesion'],
+    ['julian','Un momento… esa sesión sigue abierta. ¡Todavía está adentro!']]},
+
+  d1:{place:'DECISIÓN 1', art:desk, screen:'sesion', lines:() => [
+    ['julian','¡Apáguelo ya! Cada minuto puede borrar o cambiar algo más.'],
+    ['laura','Si lo apaga, ¿cómo sabremos quién está usando mi nombre?']],
+    choices:() => ({
+      a:{t:'Apagar el servidor ya', d:'Lo que pide Julián: que nadie toque nada más.', next:'r1a'},
+      b:{t:'Aislarlo y capturar la memoria', d:'Lo que pide Laura: saber quién está dentro.', next:'r1b', set:{mem:true, pc:true, alerta:true}}})},
+  r1a:{place:'LUNES 08:10 · DECIDIERON APAGAR', art:desk, screen:'sesion', act:'apagar', next:'d2a', lines:() => [
+    ['rivera','Primero, detener el daño. Voy a apagarlo.'],
+    ['julian','Listo. Ya nadie puede entrar.','apagado'],
+    ['laura','¿Y la conexión que estaba abierta? ¿Se perdió quién era?']],
+    status:() => status('17 h 50 min antes de que se borren las cámaras.','El atacante perdió la conexión. Puede creer que fue una caída.')},
+  r1b:{place:'LUNES 08:10 · DECIDIERON CAPTURAR', art:desk, screen:'sesion', act:'capturar', next:'d2b', lines:() => [
+    ['rivera','Desconecto la red, pero lo dejo encendido. Ahora copio la memoria.'],
+    ['julian','Esto va a tardar. Y quien esté al otro lado notará el corte.','captura'],
+    ['laura','LAB-PC07… ese equipo está en el laboratorio. ¡Es el que usa Diego!']],
+    status:() => status('Terminan a las 11:30. Quedan 14 h 30 min de video.','El atacante notó el corte. Puede intentar borrar rastros.')},
+
+  d2a:{place:'DECISIÓN 2 · LUNES 08:30', art:desk, lines:() => [
+    ['rivera','Sin la memoria no sé desde dónde entraron. Hay dos puertas por revisar.'],
+    ['julian','Los registros del servidor dicen desde qué equipo se conectaron.'],
+    ['laura','O revise mi computador. Alguien tuvo que sacar mi clave de alguna parte.']],
+    choices:() => ({
+      a:{t:'Revisar los registros del servidor', d:'Buscar desde dónde se conectaron.', next:'r2reg', set:{pc:true}},
+      b:{t:'Revisar el equipo de Laura', d:'Buscar cómo obtuvieron su clave.', next:'r2cor', set:{phishing:true}}})},
+  d2b:{place:'DECISIÓN 2 · LUNES 11:30', art:desk, screen:'captura', lines:() => [
+    ['julian','LAB-PC07 se formatea esta noche, por mantenimiento programado.'],
+    ['rivera','Puedo ir por su disco ahora, pero medio campus nos verá.'],
+    ['laura','O averiguar en silencio cómo consiguieron mi clave.']],
+    choices:() => ({
+      a:{t:'Ir al laboratorio ahora', d:'Copiar el disco antes del formateo.', next:'r2lab', set:{disco:true}},
+      b:{t:'Investigar en silencio', d:'Revisar el correo de Laura sin llamar la atención.', next:'r2cor', set:{phishing:true}}})},
+  r2reg:{place:'LUNES 10:00 · REGISTROS', art:desk, screen:'registros', next:'d3', lines:() => [
+    ['julian','Entraron a la primera, sin un solo intento fallido.'],
+    ['rivera','Desde LAB-PC07. Pero un equipo no es una persona.'],
+    ['laura','Ese puesto está asignado a Diego…']],
+    status:() => status('Cámaras: se borran el martes a las 02:00.','Nadie nuevo. Todo se hizo desde la oficina.')},
+  r2cor:{place:'LUNES 13:00 · EL CORREO DE LA PROFESORA', art:desk, screen:'correo', next:'d3', lines:() => [
+    ['laura','Ese correo… me llegó el jueves. Yo puse mi clave ahí.'],
+    ['rivera','Así la consiguieron. Falta saber quién envió el mensaje.'],
+    ['julian','Cambio su clave y bloqueo ese dominio ahora mismo.']],
+    status:() => status(S.mem ? 'LAB-PC07 se formatea esta noche.' : 'Cámaras: se borran el martes a las 02:00.','La clave robada ya no sirve.')},
+  r2lab:{place:'LUNES 12:30 · LABORATORIO', art:lab, next:'d3', lines:() => [
+    ['julian','Todos están mirando. En una hora lo sabrá media universidad.'],
+    ['rivera','Que miren. Hago la imagen del disco con bloqueador de escritura y calculo su huella.'],
+    ['rivera','Aquí hay un archivo con la clave de la profesora. Alguien la guardó en este equipo.']],
+    status:() => status('Disco a salvo del formateo.','El rumor ya corre por el laboratorio.')},
+
+  d3:{place:'DECISIÓN 3 · LUNES 15:00', art:desk, screen:'notas', lines:() => [
+    ['julian', S.pc ? 'Todo apunta a Diego: es su puesto y fue quien más subió.' : 'Para mí está claro: Diego fue quien más subió.'],
+    ['laura','Diego es un buen muchacho. Pero esas notas…'],
+    ['rivera','Puedo escucharlo, o pedir los registros de ingreso y las cámaras.']],
+    choices:() => ({
+      a:{t:'Hablar con Diego', d:'Escuchar su versión hoy mismo.', next:'r3diego', set:{testigo:true, alerta:true}},
+      b:{t:'Pedir ingresos y cámaras', d:'Prueba objetiva, pero la autorización tarda.', next:'r3pedido', set:{pedido:true}}})},
+  r3diego:{place:'LUNES 15:30 · CAFETERÍA', art:interview, next:'d4', lines:() => [
+    ['diego','Yo no cambié nada. El viernes estaba en mi casa.'],
+    ['rivera','¿Alguien más usa su puesto en el laboratorio?'],
+    ['diego','Andrés, el que era monitor. Su carné todavía abre la puerta.'],
+    ['diego','Oiga… ya mis compañeros preguntan por qué estoy hablando con usted.']],
+    status:() => status('Cámaras: se borran el martes a las 02:00.','El rumor salió de la cafetería. Puede llegar a Andrés.')},
+  r3pedido:{place:'LUNES 15:30 · SOLICITUD FORMAL', art:desk, screen:'notas', next:'d4', lines:() => [
+    ['rivera','Pido por escrito que conserven el video y entreguen los registros de ingreso.'],
+    ['julian','El video queda guardado, pero la autorización para verlo tarda hasta dos días.']],
+    status:() => status('Video preservado. Acceso: pendiente.','Solo Rectoría sabe de la solicitud.')},
+
+  d4:{place:'DECISIÓN 4 · LUNES 18:00', art:office, lines:() => [
+    ['rector','Los padres ya están llamando. Necesito un nombre hoy.'],
+    ['laura','Si se equivocan, le arruinan la vida a alguien. O a mí.'],
+    ['rivera', S.pedido ? 'La autorización de las cámaras todavía no llega.' : 'Lo que tengo es parcial.']],
+    choices:() => ({
+      a:{t:'Entregar un informe preliminar', d:'Medidas hoy, con lo que hay en la mano.', next:'r4hoy'},
+      b:{t:'Pedir 48 horas más', d:'Analizar a fondo, con el reloj en contra.', next:'r4espera', set:s => ({espera:true, carne:s.pedido, video:s.pedido})}})},
+  r4hoy:{place:'LUNES 19:00 · INFORME PRELIMINAR', art:office, next:'d5', lines:() => [
+    ['rivera','Entrego lo que tengo hoy y dejo escrito lo que falta por comprobar.'],
+    ['rector', haciaAndres() ? 'Entonces hay un nombre: Andrés. Cambien todas las claves.' : S.pc ? 'Entonces el equipo y la nota apuntan a Diego. Cambien todas las claves.' : 'Entonces la nota apunta a Diego. Cambien todas las claves.']],
+    status:() => status('Se cierra la ventana: lo que no se preservó se pierde.','Toda la dirección conoce el informe.')},
+  r4espera:{place:'MIÉRCOLES 18:00 · 48 HORAS DESPUÉS', art:desk, next:() => segundoAtaque() ? 'ataque' : 'd5',
+    lines:() => S.pedido ? [
+      ['julian','Llegó la autorización. Mire el control de ingreso.','carne'],
+      ['rivera','El carné de un ex monitor, quince minutos antes del acceso.'],
+      ['laura','Y la cámara lo muestra entrando. No es Diego.','camara']]
+    : [
+      ['julian','Quise revisar el video, pero ya no está.','borrado'],
+      ['rivera','Nadie pidió conservarlo. Trabajaremos con lo demás.'],
+      ['laura','Dos días más y sigo siendo sospechosa.']],
+    status:() => status(S.pedido ? 'El video preservado ya está analizado.' : 'Las cámaras se sobrescribieron.', S.alerta ? 'El atacante ha tenido dos días para reaccionar.' : 'El atacante no parece saberlo.')},
+
+  d5:{place:'DECISIÓN 5 · EL CIERRE', art:office, lines:() => [
+    ['rector','¿Presentamos denuncia o arreglamos esto puertas adentro?'],
+    ['rivera',`Una denuncia contra ${sospechoso()} pondrá a prueba cada evidencia.`]],
+    choices:() => ({
+      a:{t:`Denunciar formalmente a ${sospechoso()}`, d:'Abrir un proceso con nombre propio.', next:() => denuncia()},
+      b:{t:'Contener y reforzar', d:'Corregir notas y accesos sin señalar a nadie.', next:'fContener'}})},
+
+  ataque:{place:'MIÉRCOLES 02:09', art:desk, screen:'ataque', dark:true, next:'fAtaque', lines:() => [
+    ['julian','¡Volvieron! El sistema ya estaba en línea y nadie había cambiado la clave.'],
+    ['andres','(En algún lugar, alguien borra sus huellas.)']]}
+};
+
+/* ---------- finales ---------- */
+const segundoAtaque = () => S.espera && S.alerta && !S.phishing;
+function denuncia() {
+  if (!haciaAndres()) return 'fDiego';
+  const solido = S.video || (S.disco && (S.testigo || S.carne));
+  return solido ? 'fSolido' : 'fSinPrueba';
+}
+const FINALES = {
+  fSolido:['El caso se sostiene','Andrés queda vinculado con pruebas que resisten la revisión. Las notas se restauran y la profesora queda libre de sospecha.','#2f8f63'],
+  fSinPrueba:['Todos saben, nadie puede probarlo','Hay un nombre, pero un testimonio o un carné no bastan para mostrar quién tecleó. La denuncia se archiva.','#b8862b'],
+  fDiego:['El nombre equivocado','Sancionan a Diego. Semanas después se sabe que otra persona usaba ese puesto, y que sigue con acceso al laboratorio.','#c93c45'],
+  fContener:['Puerta cerrada, caso abierto','Las notas se corrigen, las claves cambian y se desactivan los carnés antiguos. Nadie sabrá oficialmente quién fue.','#2563c9'],
+  fAtaque:['Segundo ataque','Mientras la investigación esperaba, el atacante volvió con la misma clave y borró parte de los rastros.','#8a2f66']
+};
+
+/* ---------- votación desde los celulares ---------- */
+/* sin internet o sin las librerías, el juego sigue funcionando con el teclado */
+const online = !!(window.supabase && window.qrcode && typeof send === 'function');
+let sala = localStorage.getItem('sala');
+if (!sala) localStorage.setItem('sala', sala = Math.random().toString(36).slice(2, 8));
+
+const phones = new Set(), votes = new Map();
+let vote = {round:'', open:false}, openedAt = 0, publishing;
+
+/* agrupa avisos seguidos, para no saturar cuando entran muchos a la vez */
+function publish() {
+  if (!online || publishing) return;
+  publishing = setTimeout(() => {
+    publishing = null;
+    send(topic(sala, 'estado'), 'state', vote).catch(console.warn);
+  }, 300);
+}
+
+function counts() {
+  const n = {a:0, b:0};
+  votes.forEach(k => n[k]++);
+  return n;
+}
+
+function drawVotes() {
+  const n = counts(), total = n.a + n.b;
+  for (const k of ['a','b']) {
+    const btn = document.querySelector(`.choice.${k}`);
+    // mientras se vota no se muestra cuál va ganando
+    btn.querySelector('.count').textContent = vote.open || !total ? '' : n[k];
+    btn.classList.toggle('win', !vote.open && n[k] > total / 2);
+    btn.classList.toggle('lose', !vote.open && total > 0 && n[k] < total / 2);
+  }
+  $('tally').textContent = vote.open ? `${total} de ${phones.size} votaron`
+    : n.a === n.b ? (total ? 'Empate: elige A o B' : 'Sin votos: elige A o B') : total === 1 ? '1 voto' : `${total} votos`;
+  $('lobby').querySelector('.people').textContent = `Conectados: ${phones.size}`;
+}
+
+function openVote(opts) {
+  votes.clear();
+  openedAt = Date.now();
+  vote = {round: String(openedAt), open:true, a:opts.a.t, b:opts.b.t};
+  $('tally').hidden = !online;
+  drawVotes(); publish();
+}
+
+function closeVote() {
+  clearInterval(ticking);
+  vote = {...vote, open:false};
+  $('timer').textContent = '¡Ya!';
+  $('next').hidden = false;
+  drawVotes(); publish();
+}
+
+function resetVote() {
+  votes.clear();
+  vote = {round:'', open:false};
+  $('tally').hidden = true;
+  publish();
+}
+
+/* Continuar durante una decisión: primero cierra la votación, luego sigue la ganadora */
+function advanceVote() {
+  if (vote.open) {
+    // evita cerrarla sin querer al pasar el diálogo muy rápido
+    if (Date.now() - openedAt > 3000) closeVote();
+    return;
+  }
+  const n = counts();
+  if (n.a !== n.b) choose(n.a > n.b ? 'a' : 'b');
+}
+
+function showLobby(show) {
+  $('lobby').hidden = !show;
+}
+
+function setupVoting() {
+  if (!online) return;
+  const url = new URL('voto.html?s=' + sala, location.href).href;
+  const qr = qrcode(0, 'M');
+  qr.addData(url); qr.make();
+  const img = qr.createSvgTag({scalable:true, margin:0});
+  $('join').innerHTML = img + '<div>Escanea y vota</div>';
+  $('lobby').querySelector('.qr').innerHTML = img;
+  $('lobby').querySelector('.url').textContent = url;
+
+  const warn = $('lobby').querySelector('.warn');
+  if (location.protocol === 'file:' || /^(localhost|127\.)/.test(location.hostname)) {
+    warn.textContent = 'Este QR solo funciona cuando la página esté publicada en internet.';
+    warn.hidden = false;
+  }
+
+  listen(topic(sala, 'votos'), 'vote', v => {
+    if (!vote.open || v.round !== vote.round || (v.k !== 'a' && v.k !== 'b')) return;
+    phones.add(v.id); votes.set(v.id, v.k); drawVotes();
+  }, ok => {
+    if (ok) return publish();
+    warn.textContent = 'Sin conexión con Supabase. Revisa internet y que el proyecto esté activo.';
+    warn.hidden = false;
+  }).on('broadcast', {event:'hello'}, m => { phones.add(m.payload.id); drawVotes(); publish(); });
+
+  // recordatorio periódico para celulares que se bloquearon o perdieron un aviso
+  setInterval(publish, 4000);
+  $('join').hidden = false;
+  drawVotes();
+  showLobby(true);
+}
+
+$('join').addEventListener('click', () => showLobby(true));
+$('lobby').querySelector('button').addEventListener('click', e => { e.currentTarget.blur(); leaveLobby(); });
+
+/* al salir del QR se vuelve a escribir la línea actual, que corrió tapada */
+function leaveLobby() {
+  showLobby(false);
+  if (!FINALES[scene] && $('choices').hidden) say();
+}
+
+/* ---------- motor ---------- */
+let scene, index, lines, typing, ticking, actions = [], past = [];
+
+function later(fn, ms) { actions.push(setTimeout(fn, ms)); }
+function stopAll() { actions.forEach(clearTimeout); actions = []; clearInterval(typing); clearInterval(ticking); cancelAnimationFrame(raf); }
+
+function start(id) {
+  stopAll();
+  scene = id; index = 0;
+  ['choices','timer','status','final'].forEach(e => $(e).hidden = true);
+  resetVote();
+  $('stage').classList.remove('dark');
+  if (FINALES[id]) return showFinal(id);
+
+  const s = SCENES[id], world = $('world');
+  lines = s.lines();
+  world.innerHTML = s.art('worried');
+  world.classList.remove('push'); void world.offsetWidth; world.classList.add('push');
+  $('stage').classList.toggle('dark', !!s.dark);
+  $('place').textContent = s.place;
+  $('place').hidden = $('dialog').hidden = $('next').hidden = false;
+  if ($('screen')) {
+    $('screen').innerHTML = s.screen ? SCREENS[s.screen] : SCREENS.apagado;
+    setHand(...REST);
+    if (!S.mem && id !== 'r1a' && id !== 'escritorio' && id !== 'd1') { $('power').classList.remove('led'); $('power').setAttribute('fill', '#333'); }
+  }
+  if (s.act === 'apagar') later(() => moveHand(1205, 590), 900);
+  if (s.act === 'capturar') {
+    later(() => moveHand(1300, 670), 700);
+    later(() => $('netcable').style.transform = 'translate(70px,90px)', 1700);
+    later(() => moveHand(1200, 660, 700), 2400);
+    later(() => $('usb').setAttribute('opacity', 1), 2600);
+    later(() => moveHand(...REST), 4000);
+  }
+  say();
+}
+
+const hush = () => document.querySelectorAll('.talk').forEach(e => e.classList.remove('talk'));
+
+function say() {
+  const [who, text, screen] = lines[index];
+  const c = CAST[who], s = SCENES[scene];
+  clearInterval(typing);
+  hush();
+  const actor = $('world').querySelector(`[data-who="${who}"]`);
+  actor?.classList.add('talk');
+  $('who').textContent = c.name;
+  $('who').style.background = c.color;
+
+  // la punta del globo señala a quien habla
+  const x = actor ? actor.parentNode.transform.baseVal.consolidate().matrix.e : (who === 'rivera' ? 355 : 800);
+  $('dialog').style.setProperty('--tail', Math.min(94, Math.max(3, (x - 260) / 10.8 - 1)) + '%');
+
+  if (screen && $('screen')) {
+    $('screen').innerHTML = SCREENS[screen];
+    if (screen === 'apagado') { $('power').classList.remove('led'); $('power').setAttribute('fill', '#333'); $('stage').classList.add('dark'); moveHand(...REST); }
+  }
+  if (s.status && index === lines.length - 1) {
+    $('place').hidden = true;
+    $('status').innerHTML = s.status().map(([t, v]) => `<div><small>${t}</small>${v}</div>`).join('');
+    $('status').hidden = false;
+  }
+
+  let n = 0;
+  $('line').textContent = '';
+  typing = setInterval(() => {
+    $('line').textContent = text.slice(0, ++n);
+    if (n >= text.length) lineDone();
+  }, 28);
+}
+
+function lineDone() {
+  clearInterval(typing);
+  $('line').textContent = lines[index][1];
+  hush();
+  if (SCENES[scene].choices && index === lines.length - 1) openChoices();
+}
+
+function openChoices() {
+  if (!$('choices').hidden) return;
+  const opts = SCENES[scene].choices();
+  for (const k of ['a','b']) {
+    const btn = document.querySelector(`.choice.${k}`);
+    btn.querySelector('b').textContent = opts[k].t;
+    btn.querySelector('span span').textContent = opts[k].d;
+  }
+  $('choices').hidden = $('timer').hidden = false;
+  $('next').hidden = $('place').hidden = true;
+  let left = 30;
+  $('timer').textContent = left;
+  ticking = setInterval(() => {
+    $('timer').textContent = --left > 0 ? left : '¡Ya!';
+    if (left <= 0) closeVote();
+  }, 1000);
+  openVote(opts);
+}
+
+function showFinal(id) {
+  const [title, text, color] = FINALES[id];
+  $('world').innerHTML = desk('calm');
+  $('screen').innerHTML = SCREENS.apagado;
+  ['place','dialog','next'].forEach(e => $(e).hidden = true);
+  const revela = id === 'fSolido' ? '' : '<p class="truth"><b>Lo que ocurrió:</b> Andrés, un ex monitor, envió el correo falso, robó la clave y entró desde LAB-PC07 con su carné aún activo.</p>';
+  $('final').innerHTML = `<article style="border-top-color:${color}">
+    <small>FINAL DEL CASO</small><h2>${title}</h2><p>${text}</p>
+    <div class="cols"><div><small>SU CAMINO</small><ol>${S.path.map(p => `<li>${p}</li>`).join('')}</ol></div>
+    <div><small>PRUEBAS REUNIDAS</small><p>${pruebas()}</p>${revela}</div></div>
+    <p class="again">¿Qué habría pasado con otra decisión? ← vuelve un paso · R reinicia</p></article>`;
+  $('final').hidden = false;
+}
+
+/* guarda el estado antes de salir de una escena, para poder retroceder */
+function go(id) {
+  past.push({scene, S: structuredClone(S)});
+  start(id);
+}
+
+function forward() {
+  if (FINALES[scene]) return;
+  if (!$('choices').hidden) return advanceVote();
+  if ($('line').textContent.length < lines[index][1].length) return lineDone();
+  if (index < lines.length - 1) { index++; return say(); }
+  const next = SCENES[scene].next;
+  if (next) go(typeof next === 'function' ? next() : next);
+}
+
+function back() {
+  const prev = past.pop();
+  if (!prev) return start('llegada');
+  S = prev.S;
+  start(prev.scene);
+}
+
+function choose(k) {
+  if ($('choices').hidden) return;
+  const o = SCENES[scene].choices()[k];
+  const next = typeof o.next === 'function' ? o.next() : o.next;
+  past.push({scene, S: structuredClone(S)});
+  Object.assign(S, typeof o.set === 'function' ? o.set(S) : o.set);
+  S.path.push(o.t);
+  start(next);
+}
+
+function restart() { S = FRESH(); past = []; start('llegada'); }
+
+function fit() {
+  $('stage').style.transform = `translate(-50%,-50%) scale(${Math.min(innerWidth / 1600, innerHeight / 900)})`;
+}
+
+$('next').addEventListener('click', e => { e.currentTarget.blur(); forward(); });
+document.querySelectorAll('[data-choose]').forEach(b => b.addEventListener('click', () => { b.blur(); choose(b.dataset.choose); }));
+addEventListener('keydown', e => {
+  if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
+  const k = e.key.toLowerCase();
+  if (!$('lobby').hidden) {
+    if (k === ' ' || k === 'arrowright' || k === 'pagedown' || k === 'q' || k === 'escape') { e.preventDefault(); leaveLobby(); }
+    else if (k === 'f') document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
+    return;
+  }
+  if (k === 'q' && online) showLobby(true);
+  else if (k === ' ' || k === 'arrowright' || k === 'pagedown') { e.preventDefault(); forward(); }
+  else if (k === 'arrowleft' || k === 'pageup') back();
+  else if (k === 'a' || k === 'b') choose(k);
+  else if (k === 'r') restart();
+  else if (k === 'f') document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
+});
+addEventListener('resize', fit);
+fit();
+restart();
+setupVoting();
+</script>
+</body>
+</html>
