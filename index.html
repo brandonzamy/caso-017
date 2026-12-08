@@ -94,6 +94,7 @@ th{font-size:13px;color:#667}
 #lobby p{font-size:24px}
 #lobby .warn{color:#f2c14e}
 #lobby button{border:0;border-radius:12px;background:#f2c14e;color:#111;font:700 26px "Segoe UI",sans-serif;padding:12px 40px;cursor:pointer}
+#lobby #audiotest{position:absolute;right:30px;top:30px;font-size:20px;padding:10px 22px}
 [hidden]{display:none!important}
 @media (prefers-reduced-motion:reduce){*{animation-duration:.01s!important;animation-delay:0s!important;animation-iteration-count:1!important}}
 </style>
@@ -120,6 +121,7 @@ th{font-size:13px;color:#667}
     <p class="people"></p>
     <p class="warn" hidden></p>
     <button>Jugar →</button>
+    <button id="audiotest">📢 Probar audio</button>
   </div>
   <div id="hint">Espacio: avanzar · ←: volver · A / B: elegir · R: reiniciar · Q: código QR · M: música · V: voces · F: pantalla completa</div>
 </main>
@@ -660,6 +662,9 @@ function setupVoting() {
 
 $('join').addEventListener('click', () => showLobby(true));
 $('lobby').querySelector('button').addEventListener('click', e => { e.currentTarget.blur(); leaveLobby(); });
+
+/* para ajustar el volumen antes de empezar */
+$('audiotest').addEventListener('click', e => { e.currentTarget.blur(); Sound.speak('narrador', 'Prueba de volumen'); });
 
 /* al salir del QR se vuelve a escribir la línea actual, que corrió tapada */
 function leaveLobby() {
