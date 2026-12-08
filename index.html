@@ -759,7 +759,7 @@ function openChoices() {
   }
   $('choices').hidden = $('timer').hidden = false;
   $('next').hidden = $('place').hidden = true;
-  let left = 20;
+  let left = 25;
   $('timer').textContent = left;
   ticking = setInterval(() => {
     $('timer').textContent = --left > 0 ? left : '¡Ya!';
