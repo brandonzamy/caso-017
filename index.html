@@ -345,7 +345,7 @@ const sospechoso = () => haciaAndres() ? 'Andrés' : 'Diego';
 /* líneas: [quién, texto, pantalla]. La última puede mostrar el estado. */
 const SCENES = {
   llegada:{place:'LUNES 08:00 · COORDINACIÓN ACADÉMICA', art:entrance, next:'escritorio', lines:() => [
-    ['laura','Detective, gracias por venir. Cambiaron 14 notas y el sistema dice que fui yo.'],
+    ['laura','Detective, cambiaron 14 notas y el sistema dice que fui yo.'],
     ['julian','Fue con su usuario y su contraseña, un sábado a las dos de la mañana.'],
     ['laura','¡Yo estaba dormida! Si no lo demuestran, pierdo mi trabajo.'],
     ['rivera','Entonces no supongamos nada. Muéstrenme el computador.']]},
@@ -402,7 +402,7 @@ const SCENES = {
     status:() => status('Disco a salvo del formateo.','El rumor ya corre por el laboratorio.')},
 
   dNotas:{place:'DECISIÓN 3 · LUNES 14:00', art:office, lines:() => [
-    ['rector','Las notas se cierran hoy a medianoche. Quiero las correctas en el sistema.'],
+    ['rector','Las notas cierran a medianoche. Quiero las correctas.'],
     ['rivera','El respaldo del viernes las devuelve, pero escribe encima de los rastros.'],
     ['laura','Hay estudiantes que pueden perder la beca si no se corrigen.']],
     choices:() => ({
@@ -414,7 +414,7 @@ const SCENES = {
     status:() => status('Plazo de notas cumplido.','Los estudiantes ven que sus notas volvieron a cambiar.')},
   rCopiar:{place:'LUNES 14:20 · PRIMERO LA COPIA', art:desk, screen:'notas', next:'d3', lines:() => [
     ['rivera','Primero una copia exacta del servidor. Se trabaja sobre la copia, nunca sobre el original.','copia'],
-    ['julian','Terminamos justo antes del cierre. Casi no llegamos.']],
+    ['julian','Terminamos justo antes del cierre.']],
     status:() => status('Perdieron una hora, pero el original está intacto.','El rector se queja por la demora.')},
 
   d3:{place:'DECISIÓN 4 · LUNES 15:00', art:desk, screen:'notas', lines:() => [
@@ -427,8 +427,7 @@ const SCENES = {
   r3diego:{place:'LUNES 15:30 · CAFETERÍA', art:interview, next:'dSesion', lines:() => [
     ['diego','Yo no cambié nada. El viernes estaba en mi casa.'],
     ['rivera','¿Alguien más usa su puesto en el laboratorio?'],
-    ['diego','Andrés, el que era monitor. Su carné todavía abre la puerta.'],
-    ['diego','Oiga… ya mis compañeros preguntan por qué estoy hablando con usted.']],
+    ['diego','Andrés, el que era monitor. Su carné todavía abre la puerta.']],
     status:() => status('Cámaras: se borran el martes a las 02:00.','El rumor salió de la cafetería. Puede llegar a Andrés.')},
   r3pedido:{place:'LUNES 15:30 · SOLICITUD FORMAL', art:desk, screen:'notas', next:'dSesion', lines:() => [
     ['rivera','Pido por escrito que conserven el video y entreguen los registros de ingreso.'],
@@ -436,7 +435,7 @@ const SCENES = {
     status:() => status('Video preservado. Acceso: pendiente.','Solo Rectoría sabe de la solicitud.')},
 
   dSesion:{place:'DECISIÓN 5 · LUNES 16:30', art:lab, lines:() => [
-    ['julian','En LAB-PC07 quedó abierto un correo personal. Y no es el de la profesora.'],
+    ['julian','En LAB-PC07 quedó abierto un correo que no es de la profesora.'],
     ['julian','Un clic y vemos todo lo que envió. Nadie se va a enterar.'],
     ['rivera','Es la cuenta privada de alguien, y no tengo autorización para abrirla.']],
     choices:() => ({
@@ -459,7 +458,7 @@ const SCENES = {
       a:{t:'Entregar un informe preliminar', d:'Medidas hoy, con lo que hay en la mano.', next:'r4hoy'},
       b:{t:'Pedir 48 horas más', d:'Analizar a fondo, con el reloj en contra.', next:'r4espera', set:s => ({espera:true, carne:s.pedido, video:s.pedido})}})},
   r4hoy:{place:'LUNES 19:00 · INFORME PRELIMINAR', art:office, next:'dCustodia', lines:() => [
-    ['rivera','Entrego lo que tengo hoy y dejo escrito lo que falta por comprobar.'],
+    ['rivera','Entrego lo que hay y anoto lo que falta comprobar.'],
     ['rector', haciaAndres() ? 'Entonces hay un nombre: Andrés. Cambien todas las claves.' : S.pc ? 'Entonces el equipo y la nota apuntan a Diego. Cambien todas las claves.' : 'Entonces la nota apunta a Diego. Cambien todas las claves.']],
     status:() => status('Se cierra la ventana: lo que no se preservó se pierde.','Toda la dirección conoce el informe.')},
   r4espera:{place:'MIÉRCOLES 18:00 · 48 HORAS DESPUÉS', art:desk, next:() => segundoAtaque() ? 'ataque' : 'dCustodia',
@@ -475,8 +474,7 @@ const SCENES = {
 
   dCustodia:{place:'DECISIÓN 7 · LAS PRUEBAS', art:desk, screen:'notas', lines:() => [
     ['laura','Rectoría quiere las pruebas en su correo en diez minutos.'],
-    ['rivera','Puedo mandar capturas ya, o sellar cada evidencia con acta y huella digital.'],
-    ['julian','Con el acta nos quedamos hasta la madrugada.']],
+    ['rivera','Puedo mandar capturas ya, o sellar cada evidencia con acta y huella digital.']],
     choices:() => ({
       a:{t:'Sellar con acta y huella digital', d:'Cadena de custodia completa, aunque tome horas.', next:'rSellar', set:{custodia:true}},
       b:{t:'Mandar capturas de pantalla', d:'Rápido y fácil de entender.', next:'rCapturas'}})},
