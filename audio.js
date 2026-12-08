@@ -1,7 +1,7 @@
 /* Música y voces generadas por el propio navegador: sin archivos ni derechos de autor. */
 const Sound = (() => {
-  const MUSIC = .06;          // volumen de la música (0 a 1). Súbelo o bájalo aquí
-  const DUCKED = .025;        // volumen mientras alguien habla
+  const MUSIC = .045;         // volumen de la música (0 a 1). Súbelo o bájalo aquí
+  const DUCKED = .018;        // volumen mientras alguien habla
   const SPEED = 1.1;          // velocidad de todas las voces (1 = sin cambio)
 
   let ctx, master, loop, current, musicOn = true, voiceOn = true;
