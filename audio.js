@@ -2,6 +2,7 @@
 const Sound = (() => {
   const MUSIC = .06;          // volumen de la música (0 a 1). Súbelo o bájalo aquí
   const DUCKED = .025;        // volumen mientras alguien habla
+  const SPEED = 1.1;          // velocidad de todas las voces (1 = sin cambio)
 
   let ctx, master, loop, current, musicOn = true, voiceOn = true;
 
@@ -71,7 +72,7 @@ const Sound = (() => {
     const u = new SpeechSynthesisUtterance(text.replace(/[()«»]/g, ''));
     u.voice = all.find(v => (female ? FEMALE : MALE).test(v.name)) || all[0] || null;
     u.lang = u.voice?.lang || 'es-MX';
-    u.pitch = pitch; u.rate = rate;
+    u.pitch = pitch; u.rate = rate * SPEED;
     u.onstart = () => ctx && level(DUCKED);
     u.onend = u.onerror = () => {
       if (current !== u) return;
